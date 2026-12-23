@@ -25,12 +25,13 @@ def download(url, quiet=False):
 
     with requests.get(url, stream=True) as r:
         r.raise_for_status()
-        with open(full_path, "wb") as f:
-            for chunk in tqdm(r.iter_content(chunk_size=8192)):
-                # If you have chunk encoded response uncomment if
-                # and set chunk_size parameter to None.
-                # if chunk:
-                f.write(chunk)
+        # An interrupted stream must not look like a cached checkpoint on retry.
+        with tempfile.TemporaryDirectory(dir=tmp_dir) as staging_dir:
+            staging_path = os.path.join(staging_dir, "weights.part")
+            with open(staging_path, "wb") as f:
+                for chunk in tqdm(r.iter_content(chunk_size=8192)):
+                    f.write(chunk)
+            os.replace(staging_path, full_path)
     return full_path
 
 
